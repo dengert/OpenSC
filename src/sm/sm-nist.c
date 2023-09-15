@@ -1481,6 +1481,7 @@ sm_nist_start(sc_card_t *card, sm_nist_params_t *params)
 			cert_blob = NULL;
 			cert_blob_len = 0;
 			if (SC_SUCCESS != sc_decompress_alloc(&cert_blob, &cert_blob_len,
+							params->signer_cert_der, params->signer_cert_der_len, COMPRESSION_AUTO)) {
 				sc_log(card->ctx, "PIV decompression of SM CERT_SIGNER failed");
 				r = SC_ERROR_SM_AUTHENTICATION_FAILED;
 				goto err;
@@ -1894,7 +1895,6 @@ sm_nist_verify_authentication(sc_card_t *card, const struct iso_sm_ctx *ctx,
 
 err:
 
-#if OPENSSL_VERSION_NUMBER < 0x30000000L
 	CMAC_CTX_free(cmac_ctx);
 #else
 	EVP_MAC_CTX_free(cmac_ctx);
@@ -1986,6 +1986,9 @@ err:
 static int
 sm_nist_close(sc_card_t *card)
 {
+	struct iso_sm_ctx *sm_ctx;
+	sm_nist_private_data_t *priv;
+
 	if (!card)
 		return SC_ERROR_INVALID_ARGUMENTS;
 

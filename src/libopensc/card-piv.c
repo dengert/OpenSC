@@ -4879,6 +4879,12 @@ piv_card_reader_lock_obtained(sc_card_t *card, int was_reset)
 		goto err;
 	}
 
+	if (priv->init_flags & PIV_INIT_IN_READER_LOCK_OBTAINED) {
+		sc_log(card->ctx, "Recursive call, return");
+		r = 0;
+		goto err;
+	}
+
 	priv->init_flags |= PIV_INIT_IN_READER_LOCK_OBTAINED;
 
 	/* first see if PIV applet is active AID by reading discovery object '7E' */
@@ -4904,7 +4910,7 @@ piv_card_reader_lock_obtained(sc_card_t *card, int was_reset)
 		if (r < 0)
 			goto err;
 		if (was_reset > 0)
-		priv->logged_in = SC_PIN_STATE_UNKNOWN;
+			priv->logged_in = SC_PIN_STATE_UNKNOWN;
 
 	if (r < 0)
 		goto err;
