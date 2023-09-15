@@ -1428,7 +1428,7 @@ sm_nist_start(sc_card_t *card, sm_nist_params_t *params)
 	struct iso_sm_ctx *sctx = NULL;
 	struct sm_nist_private_data *priv = NULL;
 	u8 *cert_blob = NULL;
-	size_t cert_blob_len = 0;
+	size_t cert_blob_len = 0
 
 	if (!card)
 		return SC_ERROR_INVALID_ARGUMENTS;
@@ -1495,7 +1495,6 @@ sm_nist_start(sc_card_t *card, sm_nist_params_t *params)
 			len = (int)cert_blob_len;
 			p = cert_blob;
 		}
-
 		if ((priv->signer_cert = d2i_X509(NULL, &p, len)) == NULL) {
 			sc_log(card->ctx, "OpenSSL failed to parse CERTIFICATE SIGNER");
 			sc_log_openssl(card->ctx);
@@ -1900,7 +1899,6 @@ err:
 	EVP_MAC_CTX_free(cmac_ctx);
 	EVP_MAC_free(mac);
 #endif
-
 	return r;
 }
 

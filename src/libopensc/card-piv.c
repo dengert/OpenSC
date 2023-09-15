@@ -4847,7 +4847,6 @@ piv_logout(sc_card_t *card)
  * or started their own NIST SM session or selected a different AID.
  * An SM protected apdu will cause a retry of the apdu
  * after sm_open is done again.
- *
  */
 
 /* card.c also calls piv_sm_open before this if a reset was done, but
@@ -4886,6 +4885,7 @@ piv_card_reader_lock_obtained(sc_card_t *card, int was_reset)
 	}
 
 	priv->init_flags |= PIV_INIT_IN_READER_LOCK_OBTAINED;
+
 
 	/* first see if PIV applet is active AID by reading discovery object '7E' */
 	/* If not try selecting AID */
