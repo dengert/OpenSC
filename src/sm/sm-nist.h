@@ -131,8 +131,8 @@ void
 sm_nist_clear_cvc_content(nist_cvc_t *cvc);
 
 /* TODO will add when needed */
-//int
-//sm_nist_encode_cvc(sc_card_t *card, nist_cvc_t *cvc,
+// int
+// sm_nist_encode_cvc(sc_card_t *card, nist_cvc_t *cvc,
 //	**buf, size_t *buflen);
 
 #ifdef __cplusplus
