@@ -133,7 +133,6 @@ typedef struct nist_sm_session {
 	u8 SKenc[32]; /* keys are either AES 128 or AES 256 */
 	u8 SKrmac[32];
 	u8 enc_counter[16];
-
 	u8 resp_enc_counter[16];
 	u8 C_MCV[16];
 	u8 C_MCV_last[16];
@@ -628,7 +627,6 @@ nist_sm_general_io(sc_card_t *card, int ins, int p1, int p2,
 			ins, p1, p2);
 		apdu.flags |= SC_APDU_FLAGS_CHAINING;
 
-	apdu.lc = sendbuflen;
 	apdu.datalen = sendbuflen;
 	apdu.data = sendbuf;
 
@@ -1047,7 +1045,6 @@ sm_nist_open(struct sc_card *card)
 		r = SC_ERROR_SM_AUTHENTICATION_FAILED;
 		goto err;
 	}
-
 	sc_log(card->ctx, "debug Zlen:%zu Z[0]:0x%2.2x", Zlen, Z[0]);
 
 	/* Step H9 zeroize deh from step H2 */
@@ -1484,7 +1481,6 @@ sm_nist_start(sc_card_t *card, sm_nist_params_t *params)
 			cert_blob = NULL;
 			cert_blob_len = 0;
 			if (SC_SUCCESS != sc_decompress_alloc(&cert_blob, &cert_blob_len,
-							  params->signer_cert_der, params->signer_cert_der_len, COMPRESSION_AUTO)) {
 				sc_log(card->ctx, "PIV decompression of SM CERT_SIGNER failed");
 				r = SC_ERROR_SM_AUTHENTICATION_FAILED;
 				goto err;
@@ -1631,9 +1627,11 @@ sm_nist_encrypt(sc_card_t *card, const struct iso_sm_ctx *ctx,
 			EVP_EncryptUpdate(ed_ctx, out, &outl, data, (int)datalen) != 1 ||
 			EVP_EncryptFinal_ex(ed_ctx, discard, &outdl) != 1 ||
 			outdl != 0) { /* should not happen */
+				outdl != 0) {			      /* should not happen */
 		sc_log(card->ctx, "SM _encode failed in OpenSSL");
 		sc_log_openssl(card->ctx);
 		r = SC_ERROR_INTERNAL;
+
 		goto err;
 	}
 
@@ -1952,7 +1950,6 @@ sm_nist_pre_transmit(sc_card_t *card, const struct iso_sm_ctx *ctx,
 		apdu->flags |= SC_APDU_FLAGS_RETRY_WITH_SM_OPEN;
 		r = SC_SUCCESS; /* default is to use SM */
 	}
-
 	SC_FUNC_RETURN(card->ctx, SC_LOG_DEBUG_SM, r);
 }
 

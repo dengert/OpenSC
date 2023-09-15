@@ -305,6 +305,7 @@ static int sm_encrypt(const struct iso_sm_ctx *ctx, sc_card_t *card,
 	}
 	sm_apdu->control = apdu->control;
 	sm_apdu->flags = apdu->flags;
+	sm_apdu->flags &= ~SC_APDU_FLAGS_SM_CHAINING;
 	sm_apdu->cla = apdu->cla|0x0C;
 	sm_apdu->ins = apdu->ins;
 	sm_apdu->p1 = apdu->p1;

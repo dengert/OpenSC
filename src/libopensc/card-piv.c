@@ -1320,6 +1320,13 @@ piv_get_data(sc_card_t *card, int enumtag, u8 **buf, size_t *buf_len)
 #ifdef PIV_SM_NIST
 	priv->sm_params.flags &= ~NIST_SM_FLAGS_FORCE_IN_CLEAR; /* reset */
 #endif								/* PIV_SM_NIST */
+
+#endif /* PIV_SM_NIST */
+	r = piv_general_io(card, 0xCB, 0x3F, 0xFF, tagbuf,  p - tagbuf, *buf, *buf_len);
+#ifdef PIV_SM_NIST
+	priv->sm_params.flags &= ~NIST_SM_GET_DATA_IN_CLEAR; /* reset */
+#endif /* PIV_SM_NIST */
+>>>>>>> 63b90397e (sm-nist-2)
 	if (r > 0) {
 		int r_tag;
 		unsigned int cla_out, tag_out;
@@ -4541,6 +4548,7 @@ piv_check_sw(struct sc_card *card, unsigned int sw1, unsigned int sw2)
 
 	int r;
 	piv_private_data_t *priv = PIV_DATA(card);
+#endif /* PIV_SM_NIST */
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
@@ -4833,7 +4841,7 @@ piv_logout(sc_card_t *card)
  * There may have been one or more resets, by other card drivers in different
  * processes, and they may have taken action already
  * and changed the AID and or may have sent a VERIFY with PIN
- * or started their own NIST SM session or  selected a different AID.
+ * or started their own NIST SM session or selected a different AID.
  * An SM protected apdu will cause a retry of the apdu
  * after sm_open is done again.
  *
@@ -4868,6 +4876,12 @@ piv_card_reader_lock_obtained(sc_card_t *card, int was_reset)
 		goto err;
 	}
 
+	if (priv->init_flags & PIV_INIT_IN_READER_LOCK_OBTAINED) {
+		sc_log(card->ctx, "Recursive call, return");
+		r = 0;
+		goto err;
+	}
+
 	priv->init_flags |= PIV_INIT_IN_READER_LOCK_OBTAINED;
 
 	/* first see if PIV applet is active AID by reading discovery object '7E' */
@@ -4888,8 +4902,11 @@ piv_card_reader_lock_obtained(sc_card_t *card, int was_reset)
 			r = 0; /* can't do anything with this card, hope there was no interference */
 		}
 	}
-
-	if (was_reset > 0)
+	if ((r < 0 || was_reset > 0) && priv->sm_params.flags & NIST_SM_FLAGS_SM_IS_ACTIVE) {
+		r = iso7816_select_aid(card, piv_aids[0].value, piv_aids[0].len_short, temp, &templen);
+		if (r < 0)
+			goto err;
+		if (was_reset > 0)
 		priv->logged_in = SC_PIN_STATE_UNKNOWN;
 
 	if (r < 0)
