@@ -869,10 +869,10 @@ piv_general_io(sc_card_t *card, int ins, int p1, int p2,
 	}
 	apdu.resp = recvbuf;
 
-	/* with new adpu.c and chaining, this actually reads the whole object */
+	/* with new apdu.c and chaining, this actually reads the whole object */
 	r = sc_transmit_apdu(card, &apdu);
 
-	/* adpu will not have sw1,sw2 set because sc_sm_single_transmit called sc_sm_stop, */
+	/* apdu will not have sw1,sw2 set because sc_sm_single_transmit called sc_sm_stop, */
 	if (r < 0) {
 		sc_log(card->ctx, "Transmit failed");
 		goto err;
