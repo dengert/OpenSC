@@ -3838,9 +3838,6 @@ piv_finish(sc_card_t *card)
 		piv_clear_sm_session(&priv->sm_session);
 #endif /* ENABLE_PIV_SM */
 
-#ifdef PIV_SM_NIST
-		free(priv->sm_params.signer_cert_der);
-#endif /* PIV_SM_NIST */
 		free(priv);
 		card->drv_data = NULL; /* priv */
 	}
