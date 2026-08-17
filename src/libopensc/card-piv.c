@@ -4253,6 +4253,9 @@ piv_match_card_continued(sc_card_t *card)
 		if (priv->yubico_version < 0x00040302)
 			priv->card_issues |= CI_VERIFY_LC0_FAIL;
 		break;
+	
+	case SC_CARD_TYPE_PIV_II_PIVAPPLET:
+		break;
 
 	case SC_CARD_TYPE_PIV_II_PIVAPPLET:
 		break;
