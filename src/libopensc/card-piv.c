@@ -4259,6 +4259,9 @@ piv_match_card_continued(sc_card_t *card)
 		if (priv->yubico_version < 0x00040302)
 			priv->card_issues |= CI_VERIFY_LC0_FAIL;
 		break;
+	
+	case SC_CARD_TYPE_PIV_II_PIVAPPLET:
+		break;
 
 	case SC_CARD_TYPE_PIV_II_PIVAPPLET:
 		break;
@@ -4867,12 +4870,6 @@ piv_card_reader_lock_obtained(sc_card_t *card, int was_reset)
 		sc_debug(card->ctx, SC_LOG_DEBUG_VERBOSE,
 				priv ? "PIV_STATE_MATCH" : "priv==NULL");
 		r = 0; /* do nothing, piv_match or piv_init will take care of it */
-		goto err;
-	}
-
-	if (priv->init_flags & PIV_INIT_IN_READER_LOCK_OBTAINED) {
-		sc_log(card->ctx, "Recursive call, return");
-		r = 0;
 		goto err;
 	}
 
