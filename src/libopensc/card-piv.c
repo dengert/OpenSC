@@ -1340,12 +1340,6 @@ piv_get_data(sc_card_t *card, int enumtag, u8 **buf, size_t *buf_len)
 	priv->sm_params.flags &= ~NIST_SM_FLAGS_FORCE_IN_CLEAR; /* reset */
 #endif								/* PIV_SM_NIST */
 
-#endif /* PIV_SM_NIST */
-	r = piv_general_io(card, 0xCB, 0x3F, 0xFF, tagbuf,  p - tagbuf, *buf, *buf_len);
-#ifdef PIV_SM_NIST
-	priv->sm_params.flags &= ~NIST_SM_GET_DATA_IN_CLEAR; /* reset */
-#endif /* PIV_SM_NIST */
->>>>>>> 63b90397e (sm-nist-2)
 	if (r > 0) {
 		int r_tag;
 		unsigned int cla_out, tag_out;
@@ -4574,7 +4568,6 @@ piv_check_sw(struct sc_card *card, unsigned int sw1, unsigned int sw2)
 
 	int r;
 	piv_private_data_t *priv = PIV_DATA(card);
-#endif /* PIV_SM_NIST */
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
@@ -4928,12 +4921,9 @@ piv_card_reader_lock_obtained(sc_card_t *card, int was_reset)
 			r = 0; /* can't do anything with this card, hope there was no interference */
 		}
 	}
-	if ((r < 0 || was_reset > 0) && priv->sm_params.flags & NIST_SM_FLAGS_SM_IS_ACTIVE) {
-		r = iso7816_select_aid(card, piv_aids[0].value, piv_aids[0].len_short, temp, &templen);
-		if (r < 0)
-			goto err;
-		if (was_reset > 0)
-			priv->logged_in = SC_PIN_STATE_UNKNOWN;
+
+	if (was_reset > 0)
+		priv->logged_in = SC_PIN_STATE_UNKNOWN;
 
 	if (r < 0)
 		goto err;
