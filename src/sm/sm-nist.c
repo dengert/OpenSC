@@ -1435,8 +1435,6 @@ sm_nist_start(sc_card_t *card, sm_nist_params_t *params)
 
 	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
 
-	SC_FUNC_CALLED(card->ctx, SC_LOG_DEBUG_VERBOSE);
-
 	if (!params) {
 		sc_log(card->ctx, "sm_nist_params required parameter is NULL");
 		r = SC_ERROR_INVALID_ARGUMENTS;
@@ -1896,6 +1894,7 @@ sm_nist_verify_authentication(sc_card_t *card, const struct iso_sm_ctx *ctx,
 
 err:
 
+#if OPENSSL_VERSION_NUMBER < 0x30000000L
 	CMAC_CTX_free(cmac_ctx);
 #else
 	EVP_MAC_CTX_free(cmac_ctx);
@@ -1986,9 +1985,6 @@ err:
 static int
 sm_nist_close(sc_card_t *card)
 {
-	struct iso_sm_ctx *sm_ctx;
-	sm_nist_private_data_t *priv;
-
 	if (!card)
 		return SC_ERROR_INVALID_ARGUMENTS;
 
