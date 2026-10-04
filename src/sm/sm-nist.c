@@ -626,7 +626,7 @@ nist_sm_general_io(sc_card_t *card, int ins, int p1, int p2,
 	sc_format_apdu(card, &apdu,
 			recvbuf ? SC_APDU_CASE_4_SHORT : SC_APDU_CASE_3_SHORT,
 			ins, p1, p2);
-	apdu.flags |= SC_APDU_FLAGS_CHAINING;
+		apdu.flags |= SC_APDU_FLAGS_CHAINING;
 
 	apdu.lc = sendbuflen;
 	apdu.datalen = sendbuflen;

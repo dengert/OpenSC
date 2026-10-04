@@ -947,7 +947,6 @@ app default {
 		#   PIV_USE_SM=<level>
 		#   MYEID_USE_SM=<level>
 		# Environment supersedes the opensc.conf.
-	
 	}
 
 	# Below are the framework specific configuration blocks.
