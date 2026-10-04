@@ -279,7 +279,6 @@ typedef struct piv_private_data {
 	unsigned int pin_policy; /* from discovery */
 	unsigned int init_flags;
 	u8 csID; /* 800-73-4 Cipher Suite ID 0x27 or 0x2E */
-//	unsigned char pairing_code[PIV_PAIRING_CODE_LEN]; /* 8 ASCII digits */
 #ifdef PIV_SM_NIST
 	sm_nist_params_t sm_params;
 #endif /* PIV_SM_NIST */
@@ -811,6 +810,7 @@ piv_load_options(sc_card_t *card)
 		}
 		free(found_blocks);
 	}
+#endif /* 0 */
 	r = SC_SUCCESS;
 	return r;
 }
