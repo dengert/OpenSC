@@ -133,23 +133,6 @@ typedef struct myeid_card_caps {
 	unsigned short max_ecc_key_length;
 } myeid_card_caps_t;
 
-#ifdef MYEID_SM_NIST
-/*
- * SW internal apdu response table.
- *
- * Override APDU response error codes from iso7816.c to allow
- * handling of SM specific error
- */
-static const struct sc_card_error sm_nist_errors[] = {
-	{0x6882, SC_ERROR_SM, "SM not supported"}, 
-	{0x6982, SC_ERROR_SM_NO_SESSION_KEYS, "SM Security status not satisfied"}, /* no session established */
-	{0x6987, SC_ERROR_SM, "Expected SM Data Object missing"},
-	{0x6988, SC_ERROR_SM_INVALID_SESSION_KEY, "SM Data Object incorrect"}, /* other process interference */
-	{0, 0, NULL}
-};
-#endif /* MYEID_SM_NIST */
-
-
 static struct myeid_supported_ec_curves {
 	char *curve_name;
 	struct sc_object_id curve_oid;
@@ -206,20 +189,7 @@ end:
 static int
 myeid_check_sw(struct sc_card *card, unsigned int sw1, unsigned int sw2)
 {
-#ifdef MYEID_SM_NIST
-	int i;
 	struct sc_card_driver *iso_drv = sc_get_iso7816_driver();
-
-	/* Note 6982 is map to SC_ERROR_SM_NO_SESSION_KEYS but iso maps it to SC_ERROR_SECURITY_STATUS_NOT_SATISFIED */
-	/* we do this because 6982 could also mean a verify is not allowed over contactless without VCI */
-	/* we stashed the sw1 and sw2 above for verify */
-	for (i = 0; sm_nist_errors[i].SWs != 0; i++) {
-		if (sm_nist_errors[i].SWs == ((sw1 << 8) | sw2)) {
-			sc_log(card->ctx, " SM NIST ERROR FOUND: %2.2x %s", sm_nist_errors[i].SWs, sm_nist_errors[i].errorstr);
-			return sm_nist_errors[i].errorno;
-		}
-	}
-#endif /* MYEID_SM_NIST */
 
 	return iso_drv->ops->check_sw(card, sw1, sw2);
 }
@@ -351,23 +321,25 @@ myeid_setup_sm_nist(struct sc_card *card)
 			6, 0, 0, SC_PATH_TYPE_PATH, {{0}, 0}
 			};
 	int r = 0;
-	char *use_sm;
 
 	LOG_FUNC_CALLED(card->ctx);
 
-	/* Default it to use SM if available */
-	use_sm = getenv("MYEID_USE_SM");
-	if (use_sm != NULL) {
-		if (use_sm[0] == 'n' || use_sm[0] == 'N') { /* no or never */
-			sc_log (card->ctx, "Not using SM");
-			LOG_FUNC_RETURN(card->ctx, 0);
-		}
-		if (use_sm[0] == 'a' || use_sm[0] == 'A') /* always */
-			priv->sm_params.flags |= NIST_SM_FLAGS_ALWAYS;
+	r = sm_nist_load_options(card, &priv->sm_params, "MYEID");
+	/* TODO test */
+
+	if (priv->sm_params.flags & NIST_SM_FLAGS_NEVER) {
+		sc_log (card->ctx, "Not using SM");
+		LOG_FUNC_RETURN(card->ctx, 0);
 	}
+
+	/* if contacless card set:  priv->sm_params.flags |= NIST_SM_CONTACTLESS; */
+
 
 	r = myeid_get_card_sm_params(card, &path_cert_signer, &priv->sm_params.csID);
 	SC_TEST_GOTO_ERR(card->ctx, SC_LOG_DEBUG_VERBOSE, r, "sm params not found or invalid");
+
+	priv->sm_params.flags |= NIST_SM_VCI_IMPL; /* implemented */
+	priv->sm_params.flags |= NIST_SM_VCI_WITHOUT_PC; /* do not need a pairing_code */
 
 	r = sc_select_file(card, &path_cert_signer, &file);
 	SC_TEST_GOTO_ERR(card->ctx, SC_LOG_DEBUG_VERBOSE, r, "cert_signer file not found");
@@ -383,10 +355,14 @@ myeid_setup_sm_nist(struct sc_card *card)
 	r = sc_read_binary(card, 0, priv->sm_params.signer_cert_der, priv->sm_params.signer_cert_der_len, 0);
 	SC_TEST_GOTO_ERR(card->ctx, SC_LOG_DEBUG_VERBOSE, r, "failed to read signer_cert_der");
 
-	priv->sm_params.flags = NIST_SM_FLAGS_SM_CERT_SIGNER_PRESENT;
+	priv->sm_params.flags |= NIST_SM_FLAGS_SM_CERT_SIGNER_PRESENT;
 	priv->sm_params.sm_nist_pre_transmit_callback = myeid_sm_nist_pre_transmit_callback;
 
 	r = sm_nist_start(card, &priv->sm_params);
+	/* If failed, and user said NIST_SM_FLAGS_ALWAYS quit */
+	if (priv->sm_params.flags & NIST_SM_FLAGS_ALWAYS && r < 0) {
+		sc_log(card->ctx, "User has requested MYEID_SM_FLAGS_ALWAYS, SM has failed to start, don't use the card");
+	}
 
 	SC_TEST_GOTO_ERR(card->ctx, SC_LOG_DEBUG_VERBOSE, r, "sm_nist_start failed");
 
