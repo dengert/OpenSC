@@ -137,13 +137,25 @@ static struct myeid_supported_ec_curves {
 	char *curve_name;
 	struct sc_object_id curve_oid;
 	size_t size;
+	int version;
 } ec_curves[] = {
-	{"secp192r1", {{1, 2, 840, 10045, 3, 1, 1, -1}},192},
-	/* {"secp224r1", {{1, 3, 132, 0, 33, -1}},		224}, */
-	{"secp256r1", {{1, 2, 840, 10045, 3, 1, 7, -1}},256},
-	{"secp384r1", {{1, 3, 132, 0, 34, -1}},		384},
-	{"secp521r1", {{1, 3, 132, 0, 35, -1}},		521},
-	{NULL, {{-1}}, 0},
+	{"secp192r1", {{1, 2, 840, 10045, 3, 1, 1, -1}},192, 35},
+	/* {"secp224r1", {{1, 3, 132, 0, 33, -1}},		224, 00}, */
+	{"secp256r1", {{1, 2, 840, 10045, 3, 1, 7, -1}},256, 35},
+	{"secp384r1", {{1, 3, 132, 0, 34, -1}},		384, 40},
+	{"secp521r1", {{1, 3, 132, 0, 35, -1}},		521, 40},
+
+/* TODO test if 4.9.10 cards can do brainpool. if not uee 50 */
+	{"brainpoolP256r1", {{1, 3, 36, 3, 3, 2, 8, 1, 1, 7,  -1}}, 256, 49},
+	{"brainpoolP320r1", {{1, 3, 36, 3, 3, 2, 8, 1, 1, 9,  -1}}, 320, 49},
+	{"brainpoolP384r1", {{1, 3, 36, 3, 3, 2, 8, 1, 1, 11, -1}}, 384, 49},
+	{"brainpoolP512r1", {{1, 3, 36, 3, 3, 2, 8, 1, 1, 13, -1}}, 512, 49},
+	{"brainpoolP256t1", {{1, 3, 36, 3, 3, 2, 8, 1, 1, 8,  -1}}, 256, 49},
+	{"brainpoolP320t1", {{1, 3, 36, 3, 3, 2, 8, 1, 1, 10, -1}}, 320, 49},
+	{"brainpoolP384t1", {{1, 3, 36, 3, 3, 2, 8, 1, 1, 12, -1}}, 384, 49},
+	{"brainpoolP512t1", {{1, 3, 36, 3, 3, 2, 8, 1, 1, 14, -1}}, 512, 49},
+
+	{NULL, {{-1}}, 0, 00},
 };
 
 static struct sc_aid myeid_aid = { "\xA0\x00\x00\x00\x63\x50\x4B\x43\x53\x2D\x31\x35", 0x0C };
@@ -568,7 +580,7 @@ static int myeid_init(struct sc_card *card)
 		ext_flags = SC_ALGORITHM_EXT_EC_NAMEDCURVE | SC_ALGORITHM_EXT_EC_UNCOMPRESES;
 
 		for (i=0; ec_curves[i].curve_name != NULL; i++) {
-			if (card_caps.max_ecc_key_length >= ec_curves[i].size)
+			if (card_caps.max_ecc_key_length >= ec_curves[i].size && card->version.fw_major >= ec_curves[i].version)
 				_sc_card_add_ec_alg(card, ec_curves[i].size, flags, ext_flags, &ec_curves[i].curve_oid);
 		}
 	}
