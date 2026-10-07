@@ -379,11 +379,8 @@ myeid_setup_sm_nist(struct sc_card *card)
 	SC_TEST_GOTO_ERR(card->ctx, SC_LOG_DEBUG_VERBOSE, r, "sm_nist_start failed");
 
 err:
-	if (r < 0) {
-		sm_nist_params_cleanup(&priv->sm_params);
-	}
-
 	sc_file_free(file);
+
 	LOG_FUNC_RETURN(card->ctx, r);
 }
 
