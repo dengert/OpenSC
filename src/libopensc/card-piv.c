@@ -810,7 +810,6 @@ piv_load_options(sc_card_t *card)
 		}
 		free(found_blocks);
 	}
-#endif /* 0 */
 	r = SC_SUCCESS;
 	return r;
 }
