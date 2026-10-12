@@ -78,6 +78,10 @@ static const char * opt_puk = NULL;
 static int	compact = 0;
 static int	verbose = 0;
 static int opt_use_pinpad = 0;
+static char *opt_read_key_path = NULL;
+static char *opt_read_pubkey_path = NULL;
+static char *opt_read_cert_path = NULL;
+
 #if defined(ENABLE_OPENSSL) && (defined(_WIN32) || defined(HAVE_INTTYPES_H))
 static int opt_rfc4716 = 0;
 #endif
@@ -109,6 +113,9 @@ enum {
 	OPT_PRINT_VERSION,
 	OPT_LIST_INFO,
 	OPT_READ_CERT,
+	OPT_READ_KEY_PATH,
+	OPT_READ_PUBKEY_PATH,
+	OPT_READ_CERT_PATH,
 };
 
 #define NELEMENTS(x)	(sizeof(x)/sizeof((x)[0]))
@@ -154,6 +161,9 @@ static const struct option options[] = {
 	{ "verbose",		no_argument, NULL,		'v' },
 	{ "use-pinpad",		no_argument, NULL,		OPT_USE_PINPAD },
 	{ "no-prompt",		no_argument, NULL,		OPT_USE_PINPAD_DEPRECATED },
+	{ "read-key-path",	required_argument, NULL,	OPT_READ_KEY_PATH },
+	{ "read-pubkey-path",	required_argument, NULL,	OPT_READ_PUBKEY_PATH },
+	{ "read-cert-path",	required_argument, NULL,	OPT_READ_CERT_PATH },
 	{ NULL, 0, NULL, 0 }
 };
 
@@ -196,6 +206,9 @@ static const char *option_help[] = {
 	"Verbose operation, may be used several times",
 	"Do not prompt the user; if no PINs supplied, pinpad will be used.",
 	NULL,
+	"Read path of key with label as <arg>",
+	"Read path of pubkey with label as <arg>",
+	"Read path of certificate with label as <arg>",
 	NULL
 };
 
@@ -2155,6 +2168,51 @@ end:
 	return 0;
 }
 
+static int read_path(unsigned int type, char *label)
+{
+	int r, i;
+	struct sc_pkcs15_object *objs[32];
+	sc_pkcs15_prkey_info_t *data_key;
+	sc_pkcs15_pubkey_info_t *data_pubkey;
+	sc_pkcs15_cert_info_t *data_cert;
+	struct sc_path *path = NULL;
+
+	r = sc_pkcs15_get_objects(p15card, type, objs, 32);
+	if (r < 0) {
+		fprintf(stderr, "object enumeration failed: %s\n", sc_strerror(r));
+		return 1;
+	}
+	for (i = 0; i < r; i++) {
+		if (strcmp(label, objs[i]->label) == 0) {
+			switch (type & SC_PKCS15_TYPE_CLASS_MASK) {
+				case SC_PKCS15_TYPE_PRKEY:
+					data_key = objs[i]->data;
+					path = &data_key->path;
+					break;
+				case SC_PKCS15_TYPE_PUBKEY:
+					data_pubkey = objs[i]->data;
+					path = &data_pubkey->path;
+					break;
+				case SC_PKCS15_TYPE_CERT:
+					data_cert = objs[i]->data;
+					path = &data_cert->path;
+					break;
+				default:
+					continue;
+			}
+			if (path) {
+				printf("Path:%s\n", sc_print_path(path));
+				return 0;
+			}
+		}
+	}
+	if (path == NULL) {
+		fprintf(stderr, "No object found for label %s\n",  label);
+		return 1;
+	}
+	return 0;
+}
+
 int main(int argc, char *argv[])
 {
 	int err = 0, r, c, long_optind = 0;
@@ -2180,6 +2238,9 @@ int main(int argc, char *argv[])
 	int do_update = 0;
 	int do_print_version = 0;
 	int do_list_info = 0;
+	int do_read_key_path = 0;
+	int do_read_pubkey_path = 0;
+	int do_read_cert_path = 0;
 	int action_count = 0;
 	sc_context_param_t ctx_param;
 
@@ -2379,6 +2440,21 @@ int main(int argc, char *argv[])
 		case OPT_USE_PINPAD:
 			opt_use_pinpad = 1;
 			break;
+		case OPT_READ_KEY_PATH:
+			opt_read_key_path = optarg;
+			do_read_key_path = 1;
+			action_count++;
+			break;
+		case OPT_READ_PUBKEY_PATH:
+			opt_read_pubkey_path = optarg;
+			do_read_pubkey_path = 1;
+			action_count++;
+			break;
+		case OPT_READ_CERT_PATH:
+			opt_read_cert_path = optarg;
+			do_read_cert_path = 1;
+			action_count++;
+			break;
 		}
 	}
 	if (action_count == 0) {
@@ -2541,6 +2617,21 @@ int main(int argc, char *argv[])
 	}
 	if (do_test_session_pin) {
 		if ((err = test_session_pin()))
+			goto end;
+		action_count--;
+	}
+	if (do_read_key_path) {
+		if ((err = read_path(SC_PKCS15_TYPE_PRKEY, opt_read_key_path)))
+			goto end;
+		action_count--;
+	}
+	if (do_read_pubkey_path) {
+		if ((err = read_path(SC_PKCS15_TYPE_PUBKEY, opt_read_pubkey_path)))
+			goto end;
+		action_count--;
+	}
+	if (do_read_cert_path) {
+		if ((err = read_path(SC_PKCS15_TYPE_CERT, opt_read_cert_path)))
 			goto end;
 		action_count--;
 	}
