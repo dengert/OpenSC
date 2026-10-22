@@ -229,6 +229,7 @@ struct sc_pkcs15init_prkeyargs {
 	unsigned int		flags;
 	unsigned int		access_flags;
 	int			user_consent;
+	int			insecure;
 
 	union {
 		struct sc_pkcs15init_keyarg_gost_params gost;

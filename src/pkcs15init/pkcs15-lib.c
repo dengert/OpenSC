@@ -1276,6 +1276,7 @@ sc_pkcs15init_init_prkdf(struct sc_pkcs15_card *p15card, struct sc_profile *prof
 	key_info->key_reference = 0;
 	key_info->modulus_length = keybits;
 	key_info->access_flags = keyargs->access_flags;
+	key_info->insecure = keyargs->insecure;
 	object->user_consent = keyargs->user_consent;
 	/* Path is selected below */
 
@@ -1577,6 +1578,7 @@ sc_pkcs15init_generate_key(struct sc_pkcs15_card *p15card, struct sc_profile *pr
 	LOG_TEST_GOTO_ERR(ctx, r, "Set up private key object error");
 
 	key_info = (struct sc_pkcs15_prkey_info *) object->data;
+	key_info->insecure = keygen_args->prkey_args.insecure;
 
 	if (keygen_args->prkey_args.guid) {
 		r = _pkcd15init_set_aux_md_data(p15card, &key_info->aux_data,
@@ -1798,6 +1800,7 @@ sc_pkcs15init_store_private_key(struct sc_pkcs15_card *p15card, struct sc_profil
 	LOG_TEST_GOTO_ERR(ctx, r, "Failed to encode public key");
 
 	key_info = (struct sc_pkcs15_prkey_info *) object->data;
+	key_info->insecure = keyargs->insecure;
 	r = _pkcd15init_set_aux_md_data(p15card, &key_info->aux_data, keyargs->guid, keyargs->guid_len);
 	LOG_TEST_GOTO_ERR(ctx, r, "Failed to set aux MD data");
 

@@ -1904,6 +1904,7 @@ static int init_prkeyargs(struct sc_pkcs15init_prkeyargs *args)
 		sc_pkcs15_format_id(opt_objectid, &args->id);
 	if (opt_authid) {
 		sc_pkcs15_format_id(opt_authid, &args->auth_id);
+		args->insecure = opt_insecure;
 	} else if (!opt_insecure) {
 		util_error("no PIN given for key - either use --insecure or \n"
 				"specify a PIN using --auth-id");

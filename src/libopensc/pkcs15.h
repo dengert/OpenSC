@@ -362,7 +362,7 @@ struct sc_pkcs15_key_params {
 struct sc_pkcs15_prkey_info {
 	struct sc_pkcs15_id id;	/* correlates to public certificate id */
 	unsigned int usage, access_flags;
-	int native, key_reference;
+	int native, key_reference, insecure;
 	/* convert to union if other types are supported */
 	size_t modulus_length; /* RSA, in bits */
 	size_t field_length;   /* EC in bits */
