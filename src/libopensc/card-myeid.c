@@ -207,12 +207,48 @@ myeid_check_sw(struct sc_card *card, unsigned int sw1, unsigned int sw2)
 }
 
 #ifdef MYEID_SM_NIST
+
+#define C_ASN1_SM_PARAMS_SIZE 5
+static const struct sc_asn1_entry c_asn1_smp[C_ASN1_SM_PARAMS_SIZE] = {
+	{ "sm signer path",  SC_ASN1_OCTET_STRING,    SC_ASN1_CTX | 0,                0, NULL, NULL },
+	{ "sm flags",        SC_ASN1_OCTET_STRING,    SC_ASN1_CTX | 1,                SC_ASN1_OPTIONAL, NULL, NULL },
+	{ "sm cvc struct 0", SC_ASN1_STRUCT,          SC_ASN1_CTX | 0 | SC_ASN1_CONS, 0, NULL, NULL },
+	{ "sm cvc struct 1", SC_ASN1_STRUCT,          SC_ASN1_CTX | 0 | SC_ASN1_CONS, SC_ASN1_OPTIONAL, NULL, NULL },
+	{ NULL, 0, 0, 0, NULL, NULL }
+};
+
+
+#define C_ASN1_SMC_CVC_SIZE 4
+static const struct sc_asn1_entry c_smc_cvc_path[C_ASN1_SMC_CVC_SIZE] = {
+	{ "csia-byte",     SC_ASN1_OCTET_STRING,	SC_ASN1_CTX | 0, 0, NULL, NULL },
+	{ "cvc-cert-path0", SC_ASN1_OCTET_STRING,	SC_ASN1_CTX | 1, 0, NULL, NULL },
+	{ "cvc-key-path1",  SC_ASN1_OCTET_STRING,	SC_ASN1_CTX | 2, 0, NULL, NULL },
+	{ NULL, 0, 0, 0, NULL, NULL }
+};
+
+
 static int
 myeid_get_card_sm_params(struct sc_card *card, sc_path_t *path_cert_signer, u8 *csid)
 {
 	sc_apdu_t apdu;
 	int r = 0;
 	u8 rbuf[256];
+	size_t rbuflen = sizeof(rbuf);
+	u8 smc_fid[2] = {0};
+	size_t smc_fidlen = sizeof(smc_fid);
+	u8 smc_flags = 0;
+	size_t smc_flagslen = sizeof(smc_flags);
+
+	u8 csid0 = 0, csid1 = 0;
+	size_t csidslen = sizeof(csid0);
+	u8 cvc_cert_fid0[2] = {0}, cvc_cert_fid1[2] = {0};
+	size_t cvc_cert_fidlen = sizeof(cvc_cert_fid0);
+	u8 cvc_key_fid0[2] = {0}, cvc_key_fid1[2] = {0};
+	size_t cvc_key_fidlen = sizeof(cvc_key_fid0);
+
+	struct sc_asn1_entry asn1_smp[C_ASN1_SM_PARAMS_SIZE];
+	struct sc_asn1_entry smc_cvc_path0[C_ASN1_SMC_CVC_SIZE];
+	struct sc_asn1_entry smc_cvc_path1[C_ASN1_SMC_CVC_SIZE];
 
 	LOG_FUNC_CALLED(card->ctx);
 
@@ -245,34 +281,73 @@ myeid_get_card_sm_params(struct sc_card *card, sc_path_t *path_cert_signer, u8 *
 		r = SC_ERROR_SM_NOT_INITIALIZED;
 		goto err;
 	}
+
+	rbuflen = apdu.resplen;
+
 	/*
-	 * Table 81 
-	 * Tag 0x80  L=2 is FID of Signer Certificate FID
-	 * SM Signer cert is first 80 tag len 2 with path
-	 * Tag 0x81 l=1  V=1 is Exclusize Pin Mode
-	 * Tag A0 has 1 or 2 sub tags with 0x27 or 0x2E with FID of CVCs
-	 * We only support the first one 
-	 * for example:with csid 0x27 from OpenSC provisioned card: 
-	 * 80 02 43 06 A0 0B 80 01 27 81 02 43 05 82 02 4B 05
-	 * The CVC certificate at path 4B 05 is provided as response to SM authenticate  
-	 * Aventra test card 5:
-	 * 80 02 5C 00 A0 0B 80 01 2E 81 02 5C 2E 82 02 55
-	 * 2E A0 0B 80 01 27 81 02 5C 27 82 02 55 27
+	 *  Aventra MyEID PKI Smart Card Reference manual Ver. 3.0.8 Table 82
+	 *
+	 * Tag 0x80 L=2 is FID of Signer Certificate FID
+	 *
+	 * Tag 0x81 l=1  V=1 is Exclusize Pin Mode (optional)
+	 *
+	 * Tag A0 has 1 or 2 sub tags with 0x27 or 0x2E with FID of CVC cert and key
+	 *
+	 *	Tag 80 l=1 is 27 or 2E
+	 *	Tag 81 l=2 is FID to CVC cert
+	 *	Tag 82 l=2 is FID to KEY 
+
+	 * for example: with csid 0x27 from OpenSC provisioned cards 
+	 * where CVC signer was loaded last: 
+	 * 80 02 43 06  A0 0B  80 01 27  81 02 43 05  82 02 4B 05
+	 *
+	 * Aventra test card 5 0f 4.9.10 returns:
+	 * 80 02 5C 00  A0 0B  80 01 2E  81 02 5C 2E  82 02 55 2E 
+	 *              A0 0B  80 01 27  81 02 5C 27  82 02 55 27
+
+	 * 5.0.0 cards may include the Exclusize Pin Mode 
 	 */
 
-	if (apdu.resplen < 17 || apdu.resp[0] != 0x80 || apdu.resp[1] != 0x02 || apdu.resp[4] != 0xA0) {
-		sc_log(card->ctx,  "Invalid response");
-		r = SC_ERROR_INVALID_ASN1_OBJECT;
+
+	sc_copy_asn1_entry(c_asn1_smp, asn1_smp);
+	sc_copy_asn1_entry(c_smc_cvc_path, smc_cvc_path0);
+	sc_copy_asn1_entry(c_smc_cvc_path, smc_cvc_path1);
+
+	sc_format_asn1_entry(asn1_smp + 0, &smc_fid, &smc_fidlen, 1);
+	sc_format_asn1_entry(asn1_smp + 1, &smc_flags, &smc_flagslen, 1);
+	sc_format_asn1_entry(asn1_smp + 2, &smc_cvc_path0, NULL, 1);
+	sc_format_asn1_entry(asn1_smp + 3, &smc_cvc_path1, NULL, 1);
+
+	sc_format_asn1_entry(smc_cvc_path0 + 0, &csid0, &csidslen, 1);
+	sc_format_asn1_entry(smc_cvc_path0 + 1, &cvc_cert_fid0, &cvc_cert_fidlen, 1);
+	sc_format_asn1_entry(smc_cvc_path0 + 2, &cvc_key_fid0, &cvc_key_fidlen, 1);
+
+	sc_format_asn1_entry(smc_cvc_path1 + 0, &csid1, &csidslen, 1);
+	sc_format_asn1_entry(smc_cvc_path1 + 1, &cvc_cert_fid1, &cvc_cert_fidlen, 1);
+	sc_format_asn1_entry(smc_cvc_path1 + 2, &cvc_key_fid1, &cvc_key_fidlen, 1);
+
+	r = sc_asn1_decode(card->ctx, asn1_smp,  rbuf, rbuflen,  NULL, NULL);
+
+	if (r < 0)
+		goto err;
+
+	if ((csid0 != 0x27 && csid0 != 0x2E) || (csid1 != 0x00  && csid1 != 0x27 && csid1 != 0x2E) ||
+			(csid0 == csid1)) {
+		r = SC_ERROR_OBJECT_NOT_VALID;
 		goto err;
 	}
-	path_cert_signer->value[4] = apdu.resp[2];
-	path_cert_signer->value[5] = apdu.resp[3];
-	*csid = apdu.resp[8];
-	if (*csid != 0x27 && *csid != 0x2E) {
-		sc_log(card->ctx,  "csID invalid");
-		r = SC_ERROR_INVALID_ASN1_OBJECT;
-		goto err;
-	}
+
+	path_cert_signer->value[4] = smc_fid[0];
+	path_cert_signer->value[5] = smc_fid[1];
+	*csid = csid0;
+
+	/* NIST says card should use either 0x27 OR 0x2E but not both.
+	 * and identify if SM is supported in reaponse to AID in AC entry.
+	 * MyEID does not set AC entry in AC entry.	
+	 * With NIST, the CVC certificate is verifed after SM connextion is established.
+	 * So for now we will use csid0 
+	 */
+
 	r = 0;
 
 err:
