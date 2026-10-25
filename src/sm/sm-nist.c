@@ -625,8 +625,10 @@ nist_sm_general_io(sc_card_t *card, int ins, int p1, int p2,
 	sc_format_apdu(card, &apdu,
 			recvbuf ? SC_APDU_CASE_4_SHORT : SC_APDU_CASE_3_SHORT,
 			ins, p1, p2);
+	if (sendbuflen > 255)
 		apdu.flags |= SC_APDU_FLAGS_CHAINING;
 
+	apdu.lc = sendbuflen;
 	apdu.datalen = sendbuflen;
 	apdu.data = sendbuf;
 
@@ -1627,11 +1629,9 @@ sm_nist_encrypt(sc_card_t *card, const struct iso_sm_ctx *ctx,
 			EVP_EncryptUpdate(ed_ctx, out, &outl, data, (int)datalen) != 1 ||
 			EVP_EncryptFinal_ex(ed_ctx, discard, &outdl) != 1 ||
 			outdl != 0) { /* should not happen */
-				outdl != 0) {			      /* should not happen */
 		sc_log(card->ctx, "SM _encode failed in OpenSSL");
 		sc_log_openssl(card->ctx);
 		r = SC_ERROR_INTERNAL;
-
 		goto err;
 	}
 
