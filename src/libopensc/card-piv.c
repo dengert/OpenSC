@@ -4280,12 +4280,6 @@ piv_match_card_continued(sc_card_t *card)
 	case SC_CARD_TYPE_PIV_II_PIVAPPLET:
 		break;
 
-	case SC_CARD_TYPE_PIV_II_PIVAPPLET:
-		break;
-
-	case SC_CARD_TYPE_PIV_II_PIVAPPLET:
-		break;
-
 	case SC_CARD_TYPE_PIV_II_OPENFIPS201:
 		/* also supports using yubico-piv-tool */
 		priv->card_issues |= CI_ENFORCES_EC_HASH_EQ_KEYSIZE |
